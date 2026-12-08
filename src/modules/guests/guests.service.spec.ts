@@ -30,7 +30,11 @@ describe('GuestsService', () => {
       normalizedEmail: 'guest@example.com',
       deletedAt: null,
     });
-    expect(guests.create).toHaveBeenCalledWith(expect.objectContaining({ eventId }));
+    expect(guests.create).toHaveBeenCalledWith(expect.objectContaining({
+      eventId,
+      guestCode: 'IABA-JTM-001',
+    }));
+    expect(guests.countDocuments).toHaveBeenCalledWith({ guestCode: /^IABA-JTM-\d+$/ });
   });
 
   it('filters guest attendance status across events when eventId is omitted', async () => {

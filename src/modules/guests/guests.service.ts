@@ -160,8 +160,8 @@ export class GuestsService {
   }
 
   private async nextGuestCode() {
-    const count = await this.guests.countDocuments({});
-    return `IABA-${String(count + 1).padStart(5, '0')}`;
+    const count = await this.guests.countDocuments({ guestCode: /^IABA-JTM-\d+$/ });
+    return `IABA-JTM-${String(count + 1).padStart(3, '0')}`;
   }
 
   private isDuplicateKey(error: unknown): boolean {
