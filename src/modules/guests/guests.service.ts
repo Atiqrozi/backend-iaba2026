@@ -142,7 +142,12 @@ export class GuestsService {
 
   private async buildFilter(query: GuestListQueryDto): Promise<Record<string, unknown>> {
     const filter: Record<string, unknown> = { deletedAt: null };
-    if (query.eventId) filter.eventId = query.eventId;
+    if (query.eventId) {
+      filter.$or = [
+        { eventId: new Types.ObjectId(query.eventId) },
+        { $expr: { $eq: [{ $toString: '$eventId' }, query.eventId] } },
+      ];
+    }
     if (query.guestCategory) filter.guestCategory = query.guestCategory;
     if (query.registrationSource) filter.registrationSource = query.registrationSource;
     if (query.invitationStatus) filter.invitationStatus = query.invitationStatus;

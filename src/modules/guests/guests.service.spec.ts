@@ -69,6 +69,37 @@ describe('GuestsService', () => {
     });
   });
 
+  it('lists guests when eventId is stored as either ObjectId or string', async () => {
+    const eventId = new Types.ObjectId();
+    const filter = {
+      deletedAt: null,
+      $or: [
+        { eventId },
+        { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+      ],
+    };
+    const guests = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+      }),
+      countDocuments: jest.fn().mockResolvedValue(0),
+    };
+    const service = new GuestsService(
+      guests as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.list({ eventId: eventId.toString() } as never);
+
+    expect(guests.find).toHaveBeenCalledWith(filter);
+    expect(guests.countDocuments).toHaveBeenCalledWith(filter);
+  });
+
   it('includes legacy string eventIds when filtering checked-in guests', async () => {
     const eventId = new Types.ObjectId();
     const attendance = {
