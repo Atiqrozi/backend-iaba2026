@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+
+# Environment files; keep the example template versioned.
+.env
+.env.*
+!.env.example
+
+# TypeScript build metadata and logs.
+*.tsbuildinfo
+*.log
