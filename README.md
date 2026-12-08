@@ -33,6 +33,7 @@ Invitation sending requires valid SMTP settings and completes during the request
 - API base: `http://localhost:3001/api/v1`
 - Swagger: `http://localhost:3001/api/v1/docs` (development only)
 - Health: `http://localhost:3001/api/v1/health`
+- Readiness: `http://localhost:3001/api/v1/ready` (returns HTTP 503 until MongoDB is connected)
 
 ## Google Forms webhook
 
