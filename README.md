@@ -40,7 +40,8 @@ Invitation sending requires valid SMTP settings and completes during the request
 Create an installable **From spreadsheet → On form submit** Apps Script trigger and configure `BACKEND_WEBHOOK_URL` and `GOOGLE_WEBHOOK_SECRET` in Script Properties. The sample handler is in [`src/modules/integrations/google-apps-script.js`](./src/modules/integrations/google-apps-script.js). Update the field question titles to match the actual form. Duplicate rows are idempotent by spreadsheet, sheet, and row.
 
 For manual spreadsheet sync, share the configured sheet with the service-account email and set `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_RANGE`, `GOOGLE_CLIENT_EMAIL`, and `GOOGLE_PRIVATE_KEY`.
-An administrator may persist the spreadsheet ID, worksheet, and column mapping through `POST /api/v1/integrations/google-sheets/config`; service-account credentials remain environment secrets.
+An administrator may persist the spreadsheet ID, worksheet, target event, data range (for example `A:K`), and column mapping through `POST /api/v1/integrations/google-sheets/config`; service-account credentials remain environment secrets. The Integrasi Google Sheets page uses these saved settings for preview and synchronization.
+To import existing form responses, configure the header mapping and use **Sinkronkan** on the Integrasi Google Sheets admin page. It reads all existing response rows, creates or associates guest records, and sends invitations to guests without an accepted or pending invitation. Repeating the sync is safe and does not resend invitations that were already accepted by SMTP.
 
 ## Validation
 

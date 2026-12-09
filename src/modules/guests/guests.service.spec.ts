@@ -100,6 +100,73 @@ describe('GuestsService', () => {
     expect(guests.countDocuments).toHaveBeenCalledWith(filter);
   });
 
+  it('searches guest fields by case-insensitive prefix within the selected event', async () => {
+    const eventId = new Types.ObjectId();
+    const guests = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+      }),
+      countDocuments: jest.fn().mockResolvedValue(0),
+    };
+    const service = new GuestsService(
+      guests as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.list({
+      eventId: eventId.toString(),
+      search: 'Da',
+      searchMode: 'prefix',
+    } as never);
+
+    expect(guests.find).toHaveBeenCalledWith({
+      deletedAt: null,
+      $and: [
+        {
+          $or: [
+            { eventId },
+            { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+          ],
+        },
+        {
+          $or: ['fullName', 'email', 'phoneNumber', 'institution', 'guestCode']
+            .map((field) => ({ [field]: { $regex: '^Da', $options: 'i' } })),
+        },
+      ],
+    });
+  });
+
+  it('escapes regex characters in prefix searches', async () => {
+    const guests = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+      }),
+      countDocuments: jest.fn().mockResolvedValue(0),
+    };
+    const service = new GuestsService(
+      guests as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.list({ search: 'A.', searchMode: 'prefix' } as never);
+
+    expect(guests.find).toHaveBeenCalledWith({
+      deletedAt: null,
+      $or: ['fullName', 'email', 'phoneNumber', 'institution', 'guestCode']
+        .map((field) => ({ [field]: { $regex: '^A\\.', $options: 'i' } })),
+    });
+  });
+
   it('includes legacy string eventIds when filtering checked-in guests', async () => {
     const eventId = new Types.ObjectId();
     const attendance = {

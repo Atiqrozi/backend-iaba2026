@@ -48,12 +48,14 @@ function createService(options: {
       findOne: jest.fn().mockReturnValue({
         sort: jest.fn().mockResolvedValue(options.latest ?? null),
       }),
+      exists: jest.fn().mockResolvedValue(null),
       findOneAndUpdate: jest.fn(),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     },
   );
   const guests = {
     findOne: jest.fn().mockResolvedValue(guest),
+    exists: jest.fn().mockResolvedValue(null),
     findOneAndUpdate: jest.fn().mockResolvedValue(guest),
     updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
   };
@@ -82,7 +84,7 @@ function createService(options: {
 
 describe('InvitationsService', () => {
   it('sends immediately and records SMTP acceptance', async () => {
-    const { service, guest, guests, mail, createdInvitations } = createService();
+    const { service, guest, guests, mail, qr, createdInvitations } = createService();
 
     const invitation = await service.send(guest.id);
     const emailHtml = mail.sendInvitation.mock.calls[0][0].html;
@@ -92,6 +94,7 @@ describe('InvitationsService', () => {
       subject: 'Invitation: Test Event',
       qrImageDataUrl: 'data:image/png;base64,dGVzdA==',
     }));
+    expect(qr.issueForGuest).toHaveBeenCalledWith(guest.id, true);
     expect(emailHtml).toContain('Dear Test Guest,');
     expect(emailHtml).toContain('src="cid:guest-qr"');
     expect(emailHtml).toContain('Registration No.: IABA-JTM-001');
@@ -147,5 +150,29 @@ describe('InvitationsService', () => {
     expect(invitation.status).toBe('SMTP_ACCEPTED');
     expect(invitation.attemptCount).toBe(1);
     expect(createdInvitations).toHaveLength(0);
+  });
+
+  it('treats a guest marked SMTP_ACCEPTED as already invited if the invitation history is missing', async () => {
+    const { service, guest, InvitationModel, guests } = createService();
+    InvitationModel.exists.mockResolvedValue(null);
+    guests.exists.mockResolvedValue({ _id: guest._id });
+
+    await expect(service.hasSentOrPending(guest.id)).resolves.toBe(true);
+
+    expect(InvitationModel.exists).toHaveBeenCalledWith({
+      guestId: guest.id,
+      status: { $in: ['SMTP_ACCEPTED', 'QUEUED', 'SENDING'] },
+    });
+    expect(guests.exists).toHaveBeenCalledWith({
+      _id: guest.id,
+      deletedAt: null,
+      invitationStatus: { $in: ['SMTP_ACCEPTED', 'QUEUED', 'SENDING'] },
+    });
+  });
+
+  it('allows invitation sending when neither guest nor invitation history is active', async () => {
+    const { service, guest } = createService();
+
+    await expect(service.hasSentOrPending(guest.id)).resolves.toBe(false);
   });
 });

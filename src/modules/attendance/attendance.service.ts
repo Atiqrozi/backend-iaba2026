@@ -16,14 +16,18 @@ export class AttendanceService {
   async checkIn(eventId: string, rawToken: string, userId: string) {
     const token = await this.qr.validate(rawToken, eventId);
     if (!token) throw new NotFoundException('QR token is invalid, revoked, or for another event');
-    const guest = await this.guests.findOne({ _id: token.guestId, eventId, deletedAt: null });
-    if (!guest) throw new NotFoundException('Guest not found for this event');
+    const guest = await this.guests.findOne({ _id: token.guestId, deletedAt: null });
+    if (!guest || guest.eventId.toString().toLowerCase() !== eventId.toLowerCase()) {
+      throw new NotFoundException('Guest not found for this event');
+    }
     return this.record(guest, userId, 'QR_CODE', '');
   }
 
   async manualCheckIn(eventId: string, guestId: string, userId: string, notes = '') {
-    const guest = await this.guests.findOne({ _id: guestId, eventId, deletedAt: null });
-    if (!guest) throw new NotFoundException('Guest not found for this event');
+    const guest = await this.guests.findOne({ _id: guestId, deletedAt: null });
+    if (!guest || guest.eventId.toString().toLowerCase() !== eventId.toLowerCase()) {
+      throw new NotFoundException('Guest not found for this event');
+    }
     return this.record(guest, userId, 'MANUAL', notes);
   }
 

@@ -151,7 +151,24 @@ export class GuestsService {
     if (query.guestCategory) filter.guestCategory = query.guestCategory;
     if (query.registrationSource) filter.registrationSource = query.registrationSource;
     if (query.invitationStatus) filter.invitationStatus = query.invitationStatus;
-    if (query.search) filter.$text = { $search: query.search.trim() };
+    if (query.search) {
+      if (query.searchMode === 'prefix') {
+        const prefix = `^${query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
+        const searchFilter = {
+          $or: ['fullName', 'email', 'phoneNumber', 'institution', 'guestCode']
+            .map((field) => ({ [field]: { $regex: prefix, $options: 'i' } })),
+        };
+        if (filter.$or) {
+          const eventFilter = filter.$or;
+          delete filter.$or;
+          filter.$and = [{ $or: eventFilter }, searchFilter];
+        } else {
+          Object.assign(filter, searchFilter);
+        }
+      } else {
+        filter.$text = { $search: query.search.trim() };
+      }
+    }
     if (query.attendanceStatus) {
       const attendanceFilter = query.eventId
         ? { eventId: { $in: [new Types.ObjectId(query.eventId), query.eventId] } }

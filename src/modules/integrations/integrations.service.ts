@@ -46,6 +46,10 @@ export class IntegrationsService {
     let submission = await this.submissions.findOne({ externalKey });
     if (submission && submission.id !== retrySubmissionId) {
       if (submission.status !== 'FAILED') {
+        if (submission.status === 'COMPLETED' && submission.guestId &&
+          !await this.invitations.hasSentOrPending(submission.guestId.toString())) {
+          await this.invitations.send(submission.guestId.toString());
+        }
         return { duplicate: true, status: submission.status, guestId: submission.guestId ?? null };
       }
       submission.status = 'PROCESSING';
@@ -76,8 +80,15 @@ export class IntegrationsService {
       if (!dto.guest.fullName?.trim() || !isEmail(dto.guest.email?.trim() ?? '')) {
         throw new ConflictException('A valid guest name and email are required');
       }
-      const event = await this.events.findOne({ status: { $in: ['UPCOMING', 'ONGOING'] } }).sort({ eventDate: 1 });
-      if (!event) throw new NotFoundException('No upcoming or ongoing event is configured');
+      const integrationConfig = await this.sheets.configuration();
+      const event = integrationConfig.eventId
+        ? await this.events.findById(integrationConfig.eventId)
+        : await this.events.findOne({ status: { $in: ['UPCOMING', 'ONGOING'] } }).sort({ eventDate: 1 });
+      if (!event) {
+        throw new NotFoundException(integrationConfig.eventId
+          ? 'Configured integration event was not found'
+          : 'No upcoming or ongoing event is configured');
+      }
       const email = dto.guest.email.trim().toLowerCase();
       let guest = await this.guests.findOne({ eventId: event._id, normalizedEmail: email, deletedAt: null });
       const sourceInfo = {
@@ -214,6 +225,8 @@ export class IntegrationsService {
   updateConfiguration(input: {
     spreadsheetId: string;
     worksheetName: string;
+    eventId?: string;
+    range?: string;
     columnMapping: GoogleWebhookDto['guest'] & { fullName: string; email: string };
   }) {
     return this.sheets.updateConfiguration(input);
@@ -233,7 +246,7 @@ export class IntegrationsService {
   }
 
   private async readSubmissionFromSheet(submission: IntegrationSubmission): Promise<GoogleWebhookDto | null> {
-    const { rows, spreadsheetId, columnMapping } = await this.sheets.readRows(`${submission.sheetName}!A:Z`);
+    const { rows, spreadsheetId, columnMapping } = await this.sheets.readRows(`${submission.sheetName}!A:K`);
     const headers = rows[0]?.map((header) => String(header).trim().toLowerCase()) ?? [];
     const indexes = {
       fullName: headers.indexOf(columnMapping.fullName.toLowerCase()),

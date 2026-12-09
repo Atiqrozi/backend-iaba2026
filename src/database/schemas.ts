@@ -133,6 +133,8 @@ export class GoogleSheetsConfig {
   @Prop({ required: true, unique: true, default: 'default' }) key!: string;
   @Prop({ required: true }) spreadsheetId!: string;
   @Prop({ required: true }) worksheetName!: string;
+  @Prop({ type: Types.ObjectId, ref: Event.name }) eventId?: Types.ObjectId;
+  @Prop({ default: 'A:K' }) range!: string;
   @Prop({ type: Object, required: true }) columnMapping!: {
     fullName: string;
     email: string;

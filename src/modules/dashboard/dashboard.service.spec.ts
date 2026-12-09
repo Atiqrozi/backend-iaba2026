@@ -28,6 +28,21 @@ describe('DashboardService', () => {
     expect(attendance.aggregate.mock.calls[0][0][0]).toEqual({
       $match: { eventId: { $in: [eventId, eventId.toString()] } },
     });
+    expect(guests.countDocuments).toHaveBeenCalledWith({
+      deletedAt: null,
+      $or: [
+        { eventId },
+        { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+      ],
+    });
+    expect(invitations.aggregate.mock.calls[0][0][0]).toEqual({
+      $match: {
+        $or: [
+          { eventId },
+          { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+        ],
+      },
+    });
     expect(result.totalAttended).toBe(1);
     expect(result.totalNotCheckedIn).toBe(0);
   });
@@ -59,6 +74,15 @@ describe('DashboardService', () => {
 
     const result = await service.guestsSummary(eventId.toString());
 
+    const eventFilter = {
+      deletedAt: null,
+      $or: [
+        { eventId },
+        { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+      ],
+    };
+    expect(guests.find).toHaveBeenCalledWith(eventFilter);
+    expect(guests.countDocuments).toHaveBeenCalledWith(eventFilter);
     expect(result.items[0]).toEqual({
       _id: guestId,
       fullName: 'Checked-in guest',

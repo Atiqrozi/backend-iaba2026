@@ -24,6 +24,7 @@ export class UpdateGuestDto {
 export class GuestListQueryDto {
   @ApiProperty({ required: false }) @IsOptional() @IsMongoId() eventId?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() search?: string;
+  @ApiProperty({ required: false, enum: ['prefix'] }) @IsOptional() @IsIn(['prefix']) searchMode?: 'prefix';
   @ApiProperty({ required: false }) @IsOptional() @IsString() guestCategory?: string;
   @ApiProperty({ required: false, enum: ['MANUAL', 'GOOGLE_FORM'] }) @IsOptional() @IsIn(['MANUAL', 'GOOGLE_FORM']) registrationSource?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() invitationStatus?: string;

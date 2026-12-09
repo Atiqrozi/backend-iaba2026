@@ -133,11 +133,17 @@ export class InvitationsService {
     return invitation;
   }
 
-  hasSentOrPending(guestId: string) {
-    return this.invitations.exists({
+  async hasSentOrPending(guestId: string) {
+    const activeInvitation = await this.invitations.exists({
       guestId,
       status: { $in: ['SMTP_ACCEPTED', 'QUEUED', 'SENDING'] },
     });
+    if (activeInvitation) return true;
+    return Boolean(await this.guests.exists({
+      _id: guestId,
+      deletedAt: null,
+      invitationStatus: { $in: ['SMTP_ACCEPTED', 'QUEUED', 'SENDING'] },
+    }));
   }
 
   async bulkSend(guestIds: string[]) {

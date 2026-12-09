@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDefined, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+import { IsDefined, IsMongoId, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
 
 export class GoogleColumnMappingDto {
   @ApiProperty() @IsString() @MinLength(1) fullName: string;
@@ -13,6 +13,8 @@ export class GoogleColumnMappingDto {
 export class GoogleSheetsConfigDto {
   @ApiProperty() @IsString() @MinLength(1) spreadsheetId: string;
   @ApiProperty() @IsString() @MinLength(1) worksheetName: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsMongoId() eventId?: string;
+  @ApiProperty({ required: false, default: 'A:K' }) @IsOptional() @IsString() @MinLength(1) range?: string;
   @ApiProperty({ type: GoogleColumnMappingDto })
   @IsDefined()
   @ValidateNested()

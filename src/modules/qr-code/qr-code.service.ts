@@ -51,10 +51,11 @@ export class QrCodeService {
   async validate(rawToken: string, eventId: string) {
     const token = await this.tokens.findOne({
       tokenHash: this.hash(rawToken),
-      eventId,
       status: 'ACTIVE',
     });
-    return token;
+    return token && token.eventId.toString().toLowerCase() === eventId.toLowerCase()
+      ? token
+      : null;
   }
 
   async getForGuest(guestId: string) {

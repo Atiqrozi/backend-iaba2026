@@ -18,7 +18,7 @@ export class DashboardService {
     if (!event) throw new NotFoundException('Event not found');
     const eventObjectId = new Types.ObjectId(eventId);
     const [totalGuests, totalAttended, invitationMetrics] = await Promise.all([
-      this.guests.countDocuments({ eventId, deletedAt: null }),
+      this.guests.countDocuments({ ...this.eventIdFilter(eventId), deletedAt: null }),
       this.attendance.aggregate([
         { $match: { eventId: { $in: [eventObjectId, eventId] } } },
         { $lookup: { from: 'guests', localField: 'guestId', foreignField: '_id', as: 'guest' } },
@@ -28,7 +28,7 @@ export class DashboardService {
         { $count: 'total' },
       ]).then((result) => result[0]?.total ?? 0),
       this.invitations.aggregate([
-        { $match: { eventId: new Types.ObjectId(eventId) } },
+        { $match: this.eventIdFilter(eventId) },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
     ]);
@@ -54,7 +54,7 @@ export class DashboardService {
     if (!Types.ObjectId.isValid(eventId)) throw new BadRequestException('A valid eventId is required');
     if (!await this.events.exists({ _id: eventId })) throw new NotFoundException('Event not found');
     const results = await this.invitations.aggregate([
-      { $match: { eventId: new Types.ObjectId(eventId) } },
+      { $match: this.eventIdFilter(eventId) },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
     return Object.fromEntries(results.map((row) => [row._id, row.count]));
@@ -62,7 +62,7 @@ export class DashboardService {
 
   recentCheckins(eventId: string, limit = 20) {
     if (!Types.ObjectId.isValid(eventId)) throw new BadRequestException('A valid eventId is required');
-    return this.attendance.find({ eventId }).populate('guestId', 'guestCode fullName institution')
+    return this.attendance.find(this.eventIdFilter(eventId)).populate('guestId', 'guestCode fullName institution')
       .populate('checkInBy', 'fullName').sort({ checkInTime: -1 }).limit(Math.min(100, Math.max(1, limit)));
   }
 
@@ -70,10 +70,11 @@ export class DashboardService {
     if (!Types.ObjectId.isValid(eventId)) throw new BadRequestException('A valid eventId is required');
     const safeLimit = Math.min(100, Math.max(1, limit));
     const eventObjectId = new Types.ObjectId(eventId);
+    const guestFilter = { ...this.eventIdFilter(eventId), deletedAt: null };
     const [guests, total] = await Promise.all([
-      this.guests.find({ eventId, deletedAt: null }).sort({ fullName: 1 })
+      this.guests.find(guestFilter).sort({ fullName: 1 })
         .skip((Math.max(1, page) - 1) * safeLimit).limit(safeLimit).lean(),
-      this.guests.countDocuments({ eventId, deletedAt: null }),
+      this.guests.countDocuments(guestFilter),
     ]);
     const attended = await this.attendance.aggregate([
       {
@@ -92,6 +93,15 @@ export class DashboardService {
         checkInTime: attendanceByGuest.get(guest._id.toString()) ?? null,
       })),
       meta: { page: Math.max(1, page), limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
+    };
+  }
+
+  private eventIdFilter(eventId: string) {
+    return {
+      $or: [
+        { eventId: new Types.ObjectId(eventId) },
+        { $expr: { $eq: [{ $toString: '$eventId' }, eventId] } },
+      ],
     };
   }
 }

@@ -590,6 +590,8 @@ Provide a fallback synchronization feature using Google Sheets API.
 Admin must be able to:
 
 - Configure spreadsheet ID and worksheet name.
+- Select the target event for imported participants.
+- Configure the worksheet data range, such as `A:K`.
 - Configure the Google service account.
 - Share the spreadsheet with the service account email with read access.
 - Configure column mapping.
@@ -908,7 +910,7 @@ SMTP_FROM_EMAIL=your_email@gmail.com
 GOOGLE_CLIENT_EMAIL=service-account@project.iam.gserviceaccount.com
 GOOGLE_PRIVATE_KEY="replace_with_private_key"
 GOOGLE_SHEET_ID=your_spreadsheet_id
-GOOGLE_SHEET_RANGE="Form Responses 1!A:G"
+GOOGLE_SHEET_RANGE="Form Responses 1!A:K"
 GOOGLE_WEBHOOK_SECRET=replace_with_strong_random_secret
 
 # QR Code

@@ -69,4 +69,27 @@ describe('QrCodeService', () => {
       status: 'ACTIVE',
     }));
   });
+
+  it('validates legacy tokens when eventId is stored as a string', async () => {
+    const eventId = new Types.ObjectId('507f1f77bcf86cd799439011');
+    const token = { eventId: eventId.toString(), status: 'ACTIVE' };
+    const tokens = { findOne: jest.fn().mockResolvedValue(token) };
+    const service = new QrCodeService(tokens as never, {} as never, {} as never);
+    const rawToken = 'legacy-qr-token';
+
+    await expect(service.validate(rawToken, eventId.toString())).resolves.toBe(token);
+
+    expect(tokens.findOne).toHaveBeenCalledWith({
+      tokenHash: createHash('sha256').update(rawToken).digest('hex'),
+      status: 'ACTIVE',
+    });
+  });
+
+  it('rejects a token when its eventId does not match the selected event', async () => {
+    const token = { eventId: '507f1f77bcf86cd799439011', status: 'ACTIVE' };
+    const tokens = { findOne: jest.fn().mockResolvedValue(token) };
+    const service = new QrCodeService(tokens as never, {} as never, {} as never);
+
+    await expect(service.validate('raw-token', '507f1f77bcf86cd799439012')).resolves.toBeNull();
+  });
 });
