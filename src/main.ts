@@ -13,10 +13,12 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const config = app.get(ConfigService);
   const prefix = config.get<string>('API_PREFIX', 'api/v1');
+  const corsOrigins = config.get<string>('CORS_ORIGINS')?.trim()
+    || config.get<string>('FRONTEND_URL', 'http://localhost:3000');
 
   app.use(helmet());
   app.enableCors({
-    origin: config.get<string>('CORS_ORIGINS', 'http://localhost:3001').split(',').map((value) => value.trim()),
+    origin: corsOrigins.split(',').map((value) => value.trim()).filter(Boolean),
     credentials: true,
   });
   app.setGlobalPrefix(prefix);

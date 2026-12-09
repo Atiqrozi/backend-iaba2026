@@ -19,6 +19,7 @@ npm run start:dev
 ```
 
 Set strong `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `GOOGLE_WEBHOOK_SECRET` values in `.env`; JWT secrets must contain at least 32 characters. Configure `MONGODB_URI`. SMTP and Google Sheets settings can remain unset until those integrations are used.
+For deployment, set `FRONTEND_URL` to the deployed frontend origin and set `CORS_ORIGINS` to the allowed frontend origin(s), comma-separated. If `CORS_ORIGINS` is unset, the backend uses `FRONTEND_URL` for CORS.
 
 The example configures Admin as `admin` / `admin.iaba@example.com` and Panitia as `panitia` / `panitia.iaba@example.com`. Run the account seeder from an interactive terminal before starting the backend:
 
