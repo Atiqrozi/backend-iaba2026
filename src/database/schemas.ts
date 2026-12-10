@@ -1,5 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import {
+  DEFAULT_EMAIL_SUBJECT,
+  DEFAULT_EMAIL_TEMPLATE,
+  DEFAULT_EMAIL_TEMPLATE_FIELDS,
+} from '../modules/mail/email-template.constants';
 
 export type UserDocument = HydratedDocument<User>;
 export type EventDocument = HydratedDocument<Event>;
@@ -35,6 +40,9 @@ export class Event {
   @Prop({ enum: ['UPCOMING', 'ONGOING', 'COMPLETED'], default: 'UPCOMING', index: true }) status!: string;
   @Prop({ default: '' }) invitationMessage!: string;
   @Prop({ default: '' }) organizerContact!: string;
+  @Prop({ default: DEFAULT_EMAIL_SUBJECT }) emailSubject!: string;
+  @Prop({ default: DEFAULT_EMAIL_TEMPLATE }) emailTemplate!: string;
+  @Prop({ type: [String], default: () => [...DEFAULT_EMAIL_TEMPLATE_FIELDS] }) emailTemplateFields!: string[];
 }
 export const EventSchema = SchemaFactory.createForClass(Event);
 EventSchema.index({ status: 1, eventDate: 1 });

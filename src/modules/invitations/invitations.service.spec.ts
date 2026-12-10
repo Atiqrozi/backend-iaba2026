@@ -34,8 +34,12 @@ function createService(options: {
     endTime: '17:00',
     location: 'Test Location',
     venue: 'Test Venue',
+    eventDescription: '',
     organizerContact: '',
     invitationMessage: '',
+    emailSubject: undefined as string | undefined,
+    emailTemplate: undefined as string | undefined,
+    emailTemplateFields: undefined as string[] | undefined,
   };
   const createdInvitations: Array<ReturnType<typeof makeInvitation>> = [];
   const InvitationModel = Object.assign(
@@ -79,7 +83,7 @@ function createService(options: {
     mail as never,
   );
 
-  return { service, guest, InvitationModel, guests, qr, mail, createdInvitations };
+  return { service, guest, event, InvitationModel, guests, qr, mail, createdInvitations };
 }
 
 describe('InvitationsService', () => {
@@ -98,10 +102,10 @@ describe('InvitationsService', () => {
     expect(emailHtml).toContain('Dear Test Guest,');
     expect(emailHtml).toContain('src="cid:guest-qr"');
     expect(emailHtml).toContain('Registration No.: IABA-JTM-001');
-    expect(emailHtml).toContain('Tuesday, 15 December 2026');
-    expect(emailHtml).toContain('12:00&ndash;14:00 WIB');
-    expect(emailHtml).toContain('+62 822-4741-6337 - Nathania');
-    expect(emailHtml).toContain('IABA East Java Committee');
+    expect(emailHtml).toContain('Test Event');
+    expect(emailHtml).toContain('10 Desember 2026');
+    expect(emailHtml).toContain('09:00 - 17:00');
+    expect(emailHtml).toContain('Test Location Test Venue');
     expect(invitation.status).toBe('SMTP_ACCEPTED');
     expect(invitation.attemptCount).toBe(1);
     expect(createdInvitations[0].save).toHaveBeenCalledTimes(2);
@@ -109,6 +113,25 @@ describe('InvitationsService', () => {
       { _id: guest._id },
       { invitationStatus: 'SMTP_ACCEPTED' },
     );
+  });
+
+  it('uses the event-specific template, excludes disabled fields, and escapes participant content', async () => {
+    const { service, guest, event, mail } = createService();
+    guest.fullName = '<img src=x onerror=alert(1)> & Guest';
+    event.emailSubject = 'Welcome {{guest.fullName}} to {{event.eventName}}';
+    event.emailTemplateFields = ['guest.fullName', 'event.eventName'];
+    event.emailTemplate = '<p><strong>Hello {{guest.fullName}}</strong> {{guest.email}} {{qrCode}}</p><script>alert(1)</script><a href="javascript:alert(1)" onclick="alert(1)">unsafe</a>';
+
+    await service.send(guest.id);
+
+    const message = mail.sendInvitation.mock.calls[0][0];
+    expect(message.subject).toBe('Welcome <img src=x onerror=alert(1)> & Guest to Test Event');
+    expect(message.html).toContain('<strong>Hello &lt;img src=x onerror=alert(1)&gt; &amp; Guest</strong>');
+    expect(message.html).not.toContain('guest@example.com');
+    expect(message.html).not.toContain('cid:guest-qr');
+    expect(message.html).not.toContain('<script>');
+    expect(message.html).not.toContain('javascript:');
+    expect(message.html).not.toContain('onclick');
   });
 
   it('records an SMTP failure and propagates the error', async () => {

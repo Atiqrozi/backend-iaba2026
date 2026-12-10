@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Attendance, Guest, GuestDocument } from '../../database/schemas';
+import { eventIdFilter } from '../../database/event-id.filter';
 import { QrCodeService } from '../qr-code/qr-code.service';
 import { AttendanceListDto } from './dto/attendance.dto';
 
@@ -33,7 +34,7 @@ export class AttendanceService {
 
   async list(query: AttendanceListDto) {
     const filter: Record<string, unknown> = {};
-    if (query.eventId) filter.eventId = query.eventId;
+    if (query.eventId) Object.assign(filter, eventIdFilter(query.eventId));
     if (query.search) {
       const matchingGuests = await this.guests.find({
         ...(query.eventId ? { eventId: query.eventId } : {}),
@@ -61,7 +62,7 @@ export class AttendanceService {
 
   async exportCsv(query: AttendanceListDto) {
     const filter: Record<string, unknown> = {};
-    if (query.eventId) filter.eventId = query.eventId;
+    if (query.eventId) Object.assign(filter, eventIdFilter(query.eventId));
     if (query.search) {
       const matchingGuests = await this.guests.find({
         ...(query.eventId ? { eventId: query.eventId } : {}),

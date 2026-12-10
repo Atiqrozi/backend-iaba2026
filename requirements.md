@@ -348,7 +348,7 @@ The invitation email must include:
 - Instructions to present the QR Code at the entrance.
 - Organizer/contact information.
 
-Event details and template content must be configurable by Admin.
+Admins can configure a separate email subject, HTML body, and enabled data fields for each event. The editor supports bold, italic, underline, and participant/event placeholders; the participant QR code is embedded inline when enabled. The default template includes the event name, participant name and registration number, event date/time/location, invitation message, organizer contact, and QR code. Template HTML is sanitized before storage and sending.
 
 ### 8.5 Invitation Status
 

@@ -1,8 +1,38 @@
 import { ConflictException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { AttendanceService } from './attendance.service';
+import { AttendanceListDto } from './dto/attendance.dto';
 
 describe('AttendanceService', () => {
+  it('lists attendance for both ObjectId and legacy string event references', async () => {
+    const eventId = new Types.ObjectId();
+    const query = {
+      populate: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue([]),
+    };
+    const attendance = {
+      find: jest.fn().mockReturnValue(query),
+      countDocuments: jest.fn().mockResolvedValue(0),
+    };
+    const service = new AttendanceService(
+      attendance as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.list({ eventId: eventId.toString(), page: 1, limit: 20 } as AttendanceListDto);
+
+    expect(attendance.find).toHaveBeenCalledWith({
+      $or: [
+        { eventId },
+        { $expr: { $eq: [{ $toString: '$eventId' }, eventId.toString()] } },
+      ],
+    });
+  });
+
   it('stores attendance references as ObjectIds', async () => {
     const eventId = new Types.ObjectId();
     const guestId = new Types.ObjectId();

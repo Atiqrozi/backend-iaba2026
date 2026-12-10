@@ -4,6 +4,12 @@ import { HydratedDocument, Model, Types } from 'mongoose';
 import { Event, Guest, Invitation } from '../../database/schemas';
 import { QrCodeService } from '../qr-code/qr-code.service';
 import { MailService } from '../mail/mail.service';
+import {
+  DEFAULT_EMAIL_SUBJECT,
+  DEFAULT_EMAIL_TEMPLATE,
+  DEFAULT_EMAIL_TEMPLATE_FIELDS,
+} from '../mail/email-template.constants';
+import { sanitizeEmailTemplate } from '../mail/email-template.util';
 import { InvitationListDto } from './dto/invitation.dto';
 
 @Injectable()
@@ -47,8 +53,19 @@ export class InvitationsService {
       }
       throw error;
     }
-    const subject = `Invitation: ${event.eventName}`;
-    const html = this.renderInvitation(guest, event);
+    const templateFields = event.emailTemplateFields ?? DEFAULT_EMAIL_TEMPLATE_FIELDS;
+    const subject = this.renderSubject(
+      event.emailSubject ?? DEFAULT_EMAIL_SUBJECT,
+      guest,
+      event,
+      templateFields,
+    );
+    const html = this.renderInvitation(
+      event.emailTemplate ?? DEFAULT_EMAIL_TEMPLATE,
+      guest,
+      event,
+      templateFields,
+    );
     let invitation: HydratedDocument<Invitation>;
     if (latest?.status === 'QUEUED') {
       const resumedInvitation = await this.invitations.findOneAndUpdate(
@@ -158,26 +175,58 @@ export class InvitationsService {
     return results;
   }
 
-  private renderInvitation(guest: Guest, event: Event) {
+  private renderInvitation(template: string, guest: Guest, event: Event, fields: string[]) {
     const safe = (value: string) => value.replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[char] ?? char);
-    return `<p>Dear ${safe(guest.fullName)},</p>
-      <p>Thank you. You have successfully registered for the Indonesian Association of British Alumni (IABA) event in Surabaya.</p>
-      <p>Please save and present the QR code below to our staff to be scanned at the registration desk on the day of the event.</p>
-      <p><img src="cid:guest-qr" alt="Registration QR code"></p>
-      <p>Registration No.: ${safe(guest.guestCode)}</p>
-      <p><strong>Event details:</strong></p>
-      <p>Date: Tuesday, 15 December 2026<br>
-      Time: 12:00&ndash;14:00 WIB<br>
-      Venue: Gedung Grahadi, Surabaya</p>
-      <p><strong>Please note:</strong></p>
-      <ol>
-        <li>Each QR code is valid for one participant and is non-transferable.</li>
-        <li>Kindly arrive before the event begins so that registration runs smoothly.</li>
-        <li>If your QR code cannot be opened, simply give your Registration No. to our staff.</li>
-      </ol>
-      <p>For further information, please contact +62 822-4741-6337 - Nathania</p>
-      <p>Kind regards,<br>IABA East Java Committee</p>`;
+    const values = this.templateValues(guest, event);
+    const allowed = new Set(fields);
+    const cleanTemplate = sanitizeEmailTemplate(template);
+    return cleanTemplate.replace(/\{\{([a-zA-Z.]+)\}\}/g, (_match: string, key: string) => {
+      if (key === 'qrCode') {
+        return allowed.has(key) ? '<img src="cid:guest-qr" alt="Registration QR code">' : '';
+      }
+      if (!allowed.has(key) || !(key in values)) return '';
+      return safe(values[key as keyof typeof values]);
+    });
+  }
+
+  private renderSubject(template: string, guest: Guest, event: Event, fields: string[]) {
+    const values = this.templateValues(guest, event);
+    const allowed = new Set(fields);
+    return template.replace(/\{\{([a-zA-Z.]+)\}\}/g, (_match: string, key: string) => {
+      if (!allowed.has(key) || !(key in values)) return '';
+      return values[key as keyof typeof values].replace(/[\r\n]+/g, ' ');
+    }).replace(/[\r\n]+/g, ' ').trim();
+  }
+
+  private templateValues(guest: Guest, event: Event) {
+    const eventDate = new Date(event.eventDate);
+    const formattedEventDate = Number.isNaN(eventDate.getTime())
+      ? ''
+      : eventDate.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    return {
+      'guest.fullName': guest.fullName ?? '',
+      'guest.guestCode': guest.guestCode ?? '',
+      'guest.email': guest.email ?? '',
+      'guest.phoneNumber': guest.phoneNumber ?? '',
+      'guest.institution': guest.institution ?? '',
+      'guest.position': guest.position ?? '',
+      'guest.guestCategory': guest.guestCategory ?? '',
+      'event.eventName': event.eventName ?? '',
+      'event.eventDate': formattedEventDate,
+      'event.startTime': event.startTime ?? '',
+      'event.endTime': event.endTime ?? '',
+      'event.location': event.location ?? '',
+      'event.venue': event.venue ?? '',
+      'event.eventDescription': event.eventDescription ?? '',
+      'event.invitationMessage': event.invitationMessage ?? '',
+      'event.organizerContact': event.organizerContact ?? '',
+    };
   }
 }
